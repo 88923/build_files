@@ -2,7 +2,7 @@
 
 A small cross-platform Python build and packaging helper. It turns a Python
 application into a PyInstaller executable and, on Windows, an NSIS installer
-with optional code signing.
+with optional code signing, mostly public because sometimes I build something when not signed in, so don't bother me if it does not work!
 
 ## Requirements
 
