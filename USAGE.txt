@@ -1,0 +1,191 @@
+USAGE
+=====
+
+What this folder contains
+------------------------
+This `build_files/` folder contains a small, configurable build system for producing a Windows executable and installer using PyInstaller and NSIS. It is intended to be copied into the root of any Python project that wants a reproducible build and simple code-signing support.
+
+Quick install
+-------------
+1. Copy the entire `build_files/` folder into the root of your project (next to your `main.py` or `src/` folder).
+2. Edit `build_files/version.json` to match your project's metadata (name, version, author email, include lists).
+3. Edit LICENSE.txt, icon.ico and README.txt as needed (a README.txt or README.md in the project root takes precedence over the copy in build_files).
+4. Ensure you have Python 3.8+ and a virtual environment with dependencies installed (PyInstaller and any project dependencies; NSIS must be on PATH to compile installers). On Linux the build produces a PyInstaller onefile executable only.
+5. Run the build script from your project root:
+
+```powershell
+python build_files/build.py build
+```
+
+Cloning / Including `build_files` in your project
+-----------------------------------------------
+If you want to reuse `build_files` from its standalone repository, here are common options:
+
+- Clone the standalone repo (useful to inspect or customise):
+
+```
+git clone https://github.com/88923/build_files.git
+```
+
+- Add as a Git submodule (recommended when you want an editable, versioned dependency):
+
+```
+git submodule add https://github.com/88923/build_files.git build_files
+git submodule update --init --recursive
+```
+
+- Add as a Git subtree (vendor copy, no submodule commands required for consumers):
+
+```
+git remote add buildfiles https://github.com/88923/build_files.git
+git subtree add --prefix=build_files buildfiles main --squash
+```
+
+- Install via pip from the repo (standalone package):
+
+```
+pip install "build_files @ git+https://github.com/88923/build_files.git@main"
+```
+
+After install, run the build CLI with:
+
+```
+build-files all
+```
+
+Recommendation: use a submodule for active development and two-way updates; use subtree if you prefer consumers to get the files directly without extra git commands.
+
+Using `run_in_root.py` (the self-contained bootstrapper)
+---------------------------------------------------------
+The `build_files/run_in_root.py` script is a **standalone entry point** designed to be copied or symlinked into your project root. It handles everything needed before the build runs:
+
+- **Creates a `.venv` virtual environment** if one does not exist (using the same Python that runs the script).
+- **Re-runs itself inside the venv** so that all subsequent commands use the correct interpreter.
+- **Sets `BUILD_FILES_ROOT`** environment variable and changes the working directory to your project root, so the build system finds your `version.json`, `icon.ico`, entry script, etc.
+- **Adds `build_files` to your `requirements.txt`** (as a Git dependency) if it isn't already listed, then loads the installed package - ensuring all submodules import correctly even when `build_files` is pip-installed.
+
+**When to use it:**
+
+- You are starting a **new project** and want a one-command setup (`python run_in_root.py all`).
+- You installed `build_files` via pip and want a simple entry point that auto-discovers your project root.
+- You want the build to **automatically manage the venv** so you never accidentally use the wrong Python.
+- You are on a **CI/CD runner** and need a reliable, repeatable bootstrapping step.
+
+**How to use it:**
+
+1. Copy `run_in_root.py` from the `build_files/` folder into your project root:
+   ```
+   copy build_files\run_in_root.py run_in_root.py
+   ```
+2. Run it from the project root with the same arguments as `build.py`:
+   ```
+   python run_in_root.py all
+   python run_in_root.py build --onefile
+   python run_in_root.py clean
+   ```
+   The script will create `.venv`, install dependencies, re-launch itself inside the venv, and then delegate to `build_files.build.main()`.
+
+You can also use it with pip-installed `build_files` - the script will discover the package and run the build from your project root automatically.
+
+Automatic icon.ico generation
+-----------------------------
+If neither your project root nor `build_files/` contains an `icon.ico`, the build
+will automatically generate a default 32×32 icon (a blue circle on a transparent
+background) when you run the build script. **No external libraries (Pillow, etc.)
+are required** - the icon is created using only Python's built-in `struct` module.
+
+If you want a custom icon, simply place your own `icon.ico` in your project root
+and it will be used instead.
+
+What to edit in `version.json`
+------------------------------
+
+- `product`: Product name shown in installers and metadata (a human-friendly name).
+- `company`: Company or publisher name used in installer metadata and certificate Subjects.
+- `version`: Semantic version string used for packaging names (e.g. "1.2.3").
+- `build_number`: Increment for CI or private builds; useful for internal tracking.
+- `author.name`: Your name (used in docs/metadata). Replace with your own name.
+- `author.github`: Optional - link to your GitHub or project page.
+- `author.email`: Used for self-signed certificate Subject and for signing metadata (used as an email address in the cert).
+- `copyright`: Text used in installer and metadata (e.g. "Copyright © 2024 YourCompany").
+- `entry_script`: Path to the Python entry script (relative to project root). Defaults to `main.py` or `src/main.py` if not set. The build system rewrites the PyInstaller spec to use an absolute path for this script to avoid temp-directory lookup issues.
+- `hiddenimports`: Array of module names PyInstaller should include but cannot detect automatically (e.g. GUI backends, optional plugins).
+- `excludes`: Array of module names to explicitly exclude from the build (e.g. `tkinter`).
+- `include_files`: Small files that should be bundled into the exe as PyInstaller datas. Use the path relative to project root. Each entry can specify a `dest`: either `next` (copy next to the installed exe during installer staging) or `internal` (added inside the app's internal folder inside the executable bundle).
+- `include_folders`: Folders to be bundled similarly (contents added to PyInstaller datas); also accept a `dest` field like `include_files`.
+- `file_associations`: Optional list of file extensions for NSIS installer registration (for example `.txt` for a text editor). If `file_association_default` is set to true, the installer will register your app as the default handler for those extensions.
+- `file_association_default`: Boolean. If true and `file_associations` is present, the NSIS installer will attempt to set your app as the default handler for those extensions.
+- `signing.password`: Password used when exporting or using PFX files. Leave blank to try an unprotected export (Windows tooling may still require a password in some environments).
+
+Example (minimal):
+
+```
+{
+	"product": "ExampleApp",
+	"company": "YourCompany",
+	"version": "1.0.0",
+	"build_number": 1,
+	"author": { "name": "Your Name", "email": "you@example.com", "github": "https://github.com/you" },
+	"entry_script": "src/main.py",
+	"license": "MIT",
+	"hiddenimports": ["PyQt6.QtCore"],
+	"excludes": ["tkinter"]
+}
+```
+How code signing works (short)
+------------------------------
+- If a PFX file is available via environment variable `SIGN_PFX` or under `build_files/.secrets/<App>_selfsign.pfx`, the build script will use it to sign executables and installers.
+- If none is available, the script will attempt to find a code-signing certificate in the current user's Windows certificate store.
+- If still none found, the script will create a self-signed code-signing certificate, use it to sign the artifacts, and export a backup PFX to `build_files/.secrets/`.
+- The script tries to export an unprotected PFX (no password) first. If that fails, it will use a password from `version.json` or the environment.
+
+Security / git
+---------------
+- The script will create `build_files/.secrets/` to store exported certificates. It will attempt to add `build_files/.secrets/` to the repository `.gitignore` if a `.gitignore` file exists.
+- Treat anything under `build_files/.secrets/` as secret. Don't commit it.
+
+Customizing behavior
+---------------------
+- If you want a persistent, CA-signed certificate for publishing, place the provided PFX in `build_files/.secrets/<App>_selfsign.pfx` and set the optional `SIGN_PFX_PASS` environment variable if the PFX is password-protected.
+- To disable automatic certificate creation, put a valid PFX into `build_files/.secrets/` or set `SIGN_PFX` environment variable to its path.
+- Signing failures are reported as warnings and do not stop the build.
+
+
+Support and troubleshooting
+---------------------------
+- **"Failed to import 'build_files' package"** - The script could not find the `build_files` module.
+  - Make sure you are running from the project root (where `setup.py` / `pyproject.toml` lives).
+  - Install the package in editable mode: `pip install -e .`
+  - Or use `run_in_root.py` (see section above) which handles installation automatically.
+  - If using a virtual environment, ensure it is activated and that PyInstaller + requirements are installed into it.
+
+- **"Error in build process" with a generic message** - An unexpected error occurred during the build.
+  - Look at the full traceback printed above the error for the specific Python line that failed.
+  - Common causes: missing entry script, invalid `version.json` syntax, missing files referenced in `include_files`.
+  - Run `python build.py build` (without `all`) to isolate the build step from packaging.
+
+- **PyInstaller fails because it can't find your entry script** - Make sure `version.json` points to `main.py` or `src/main.py` and that the path is correct relative to the project root. The build system replaces the spec entry with an absolute path to the script to avoid temporary-directory lookup issues.
+
+- **"icon.ico not found" or build complains about missing icon** - The build will auto-generate a default icon, but if the auto-generation fails or a custom icon path is misconfigured:
+  - Place your own `icon.ico` in the project root.
+  - Ensure it is a valid ICO file (not just a renamed PNG).
+  - If you see a PIL/Pillow error, note that the build does **not** require Pillow - the icon is generated using only Python's standard library.
+
+- **Signing fails with "No certificates were found"** - Ensure `build_files/.secrets/` contains a PFX or allow the build to create one (it will be stored there).
+  - If automatic cert creation also fails, run PowerShell as Administrator and run:  
+    `New-SelfSignedCertificate -Subject "CN=YourCompany.YourApp" -Type CodeSigning -CertStoreLocation Cert:\CurrentUser\My`
+
+- **`signtool` can't verify a self-signed cert** - That is expected; publishable signatures require a CA-issued code signing certificate. Consider obtaining one from a recognized CA for public distribution.
+
+- **"makensis not found" during packaging** - NSIS is not installed or not on PATH.
+  - Install NSIS from https://nsis.sourceforge.io/ or via Chocolatey: `choco install nsis`
+  - The build will still produce a portable zip from the staged files even without NSIS.
+
+- **Permission denied or access errors** - Some build steps (venv creation, pip install, NSIS compilation) may require write permissions.
+  - Run your terminal as Administrator on Windows.
+  - Ensure your project folder is not read-only.
+  - If using a system Python, consider using `run_in_root.py` which creates a local `.venv`.
+
+Issues
+------
+Report bugs or request features at https://github.com/88923/build_files/issues.

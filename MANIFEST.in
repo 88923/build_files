@@ -1,0 +1,10 @@
+include README.md
+include USAGE.txt
+include nsis_template.nsi
+include spec_template.spec
+recursive-include linux_generic *.py
+recursive-include main_pipe *.py
+recursive-include storage *.py
+recursive-include template *.py
+recursive-include utils *.py
+recursive-include windows *.py

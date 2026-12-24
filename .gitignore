@@ -1,0 +1,25 @@
+# Generated per-project build metadata
+LICENSE.txt
+version.json
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+
+# Virtual environments
+.venv/
+venv/
+
+# Build output
+build/
+dist/
+
+# Signing secrets
+.secrets/
+build_files/.secrets/
+
+# Editors
+.vscode/
+.idea/

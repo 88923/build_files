@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "build_files"
+version = "0.1.5"
+description = "Build and packaging utilities for Python applications, including PyInstaller-based executables and NSIS installers."
+readme = "README.md"
+requires-python = ">=3.8"
+license = { file = "LICENSE" }
+authors = [ { name = "88923" } ]
+dependencies = [
+    "pyinstaller",
+    "setuptools",
+]
+
+[project.urls]
+Repository = "https://github.com/88923/build_files"
